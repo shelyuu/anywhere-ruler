@@ -2,7 +2,7 @@
 
 ## Introduction
 
-I got tired of digging out a physical ruler, or guessing sizes by eye, every time I needed to measure something against my screen, so I made a ruler that lives on the screen itself and knows how big the screen really is.
+I got tired of digging out a physical ruler, or guessing sizes by eye, every time I needed to measure something, so I made a ruler that lives on the screen itself, knows how big the screen is, and helps me do the measuring in centimetres, millimetres or inches, wherever I already am :) 
 
 **Try it now: https://shelyuu.com/anywhere-ruler/**
 
