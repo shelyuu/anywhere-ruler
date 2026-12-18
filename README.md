@@ -4,6 +4,10 @@
 
 I got tired of digging out a physical ruler, or guessing sizes by eye, every time I needed to measure something against my screen, so I made a ruler that lives on the screen itself and knows how big the screen really is.
 
+**Try it now: https://shelyuu.com/anywhere-ruler/**
+
+![Anywhere Ruler showing cm and inch rulers with the unit and color picker](docs/screenshot.png)
+
 There are two versions:
 
 | Version | File | Knows your screen size by | Platform |
@@ -15,7 +19,7 @@ There are two versions:
 
 ### Run it
 
-Open `index.html` in a browser. That's it: one file, no install, no build step.
+Open **https://shelyuu.com/anywhere-ruler/**, or open `index.html` from this repo in a browser. It's one file, with no install and no build step.
 
 To put it online, upload the file to any static host (GitHub Pages, Cloudflare Pages, Netlify).
 
