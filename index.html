@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en" data-theme="sand">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anywhere Ruler</title>
+<style>
+  /* 5 themes: --bg ruler surface, --ink ticks/text, --card panel, --accent highlights */
+  :root { --bg: #f5e9b8; --ink: #2b2514; --card: #fffbea; --accent: #c98a00; --on-accent: #fff; color-scheme: light; }
+  [data-theme=ocean] { --bg: #cfe8f7; --ink: #0d2b45; --card: #f3faff; --accent: #0a7bd1; }
+  [data-theme=mint] { --bg: #d3ecd5; --ink: #123a1f; --card: #f4fbf5; --accent: #1f9d4d; }
+  [data-theme=rose] { --bg: #f8d5e2; --ink: #4a1230; --card: #fff5f9; --accent: #d6336c; }
+  [data-theme=midnight] { --bg: #141821; --ink: #e8ecf5; --card: #1f2431; --accent: #ffb020; --on-accent: #141821; color-scheme: dark; }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink);
+    font: 14px/1.4 "Segoe UI", system-ui, sans-serif; transition: background .25s, color .25s; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+
+  .card { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(460px, 88vw);
+    background: var(--card); border-radius: 18px; padding: 22px 24px; display: grid; gap: 18px;
+    border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+    box-shadow: 0 10px 40px color-mix(in srgb, var(--ink) 22%, transparent); }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  h1 { margin: 0; font-size: 20px; letter-spacing: -.01em; }
+  .label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; opacity: .6; margin-bottom: 8px; }
+
+  .btn { font: inherit; font-weight: 600; cursor: pointer; padding: 8px 16px; border-radius: 10px; color: var(--ink);
+    background: transparent; border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); }
+  .btn:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+  .btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .btn.primary:hover { filter: brightness(1.08); }
+  :focus-visible, input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* segmented unit picker */
+  .seg { display: flex; padding: 4px; gap: 2px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 9%, transparent); }
+  .seg label { flex: 1; }
+  .seg input, .sw input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg span { display: block; text-align: center; padding: 7px 4px; border-radius: 9px; cursor: pointer; font-weight: 600; white-space: nowrap; font-size: 13px; }
+  .seg input:checked + span { background: var(--accent); color: var(--on-accent); box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+
+  /* color swatches: left half = ruler color, right half = accent */
+  .swatches { display: flex; gap: 14px; }
+  .sw { position: relative; text-align: center; font-size: 11px; font-weight: 600; cursor: pointer; }
+  .sw span { display: block; width: 44px; height: 44px; border-radius: 50%; margin: 0 auto 4px; background: linear-gradient(135deg, var(--a) 50%, var(--b) 50%);
+    border: 2px solid color-mix(in srgb, var(--ink) 25%, transparent); transition: transform .15s; }
+  .sw:hover span { transform: scale(1.08); }
+  .sw input:checked + span { border-color: var(--ink); box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--ink); }
+
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .stats div { background: color-mix(in srgb, var(--ink) 7%, transparent); border-radius: 10px; padding: 8px 4px; text-align: center; }
+  .stats b { display: block; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .stats small { font-size: 10px; opacity: .65; text-transform: uppercase; letter-spacing: .06em; }
+  .foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; }
+  .badge { font-weight: 700; padding: 3px 10px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 20%, transparent); }
+  .badge.warn { background: #d9361b; color: #fff; }
+  #legend { opacity: .7; }
+
+  dialog { width: min(460px, 92vw); border: 1px solid color-mix(in srgb, var(--ink) 25%, transparent); border-radius: 18px; padding: 22px 24px; background: var(--card); color: var(--ink); }
+  dialog::backdrop { background: rgba(0, 0, 0, .45); }
+  dialog section { margin: 16px 0; display: grid; gap: 10px; }
+  dialog h2, dialog h3, dialog p { margin: 0; }
+  dialog h3 { font-size: 15px; }
+  dialog p { opacity: .75; font-size: 13px; }
+  dialog input[type=number] { font: inherit; padding: 7px 10px; width: 90px; border-radius: 8px; color: var(--ink); background: transparent; border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); }
+  dialog .actions { display: flex; justify-content: space-between; }
+  #card { aspect-ratio: 85.6 / 53.98; border: 2px solid var(--ink); border-radius: 3.7%; background: color-mix(in srgb, var(--accent) 22%, transparent); }
+  #w { width: 100%; accent-color: var(--accent); }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<main class="card">
+  <div class="head">
+    <h1>Anywhere Ruler</h1>
+    <button id="calBtn" class="btn primary" type="button">Calibrate</button>
+  </div>
+  <div>
+    <div class="label" id="unitsLbl">Units</div>
+    <div class="seg" id="mode" role="radiogroup" aria-labelledby="unitsLbl"></div>
+  </div>
+  <div>
+    <div class="label" id="themeLbl">Color</div>
+    <div class="swatches" id="themes" role="radiogroup" aria-labelledby="themeLbl"></div>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div class="foot"><span id="badge" class="badge"></span><span id="legend"></span></div>
+</main>
+
+<dialog id="cal">
+  <h2>Calibrate this screen</h2>
+  <section>
+    <h3>Credit card (most accurate)</h3>
+    <p>Hold any bank or ID card (85.6 mm wide) flat against the screen and resize the box until it matches.</p>
+    <div id="card"></div>
+    <input id="w" type="range" min="150" max="800" step="0.5" aria-label="Card width">
+    <button id="useCard" class="btn primary" type="button">Use card</button>
+  </section>
+  <section>
+    <h3>Or: screen diagonal</h3>
+    <label><input id="diag" type="number" min="1" max="200" step="0.1" placeholder="15.6"> inches</label>
+    <button id="useDiag" class="btn" type="button">Use diagonal</button>
+  </section>
+  <div class="actions">
+    <button id="reset" class="btn" type="button">Reset</button>
+    <button id="cancel" class="btn" type="button">Cancel</button>
+  </div>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const KEY = "ningen-measure";
+// unit -> mm per labelled step (or css px for px), ticks per step, label multiplier
+const UNITS = { cm: { mm: 10, divs: 10, mult: 1 }, mm: { mm: 10, divs: 10, mult: 10 },
+                inch: { mm: 25.4, divs: 16, mult: 1 }, px: { css: 100, divs: 10, mult: 100 } };
+const MODES = { "cm + inch": ["cm", "inch"], cm: ["cm"], mm: ["mm"], inch: ["inch"], px: ["px"] };
+// theme -> [ruler color, accent] for the swatch; the real colors live in the CSS above
+const THEMES = { sand: ["Sand", "#f5e9b8", "#c98a00"], ocean: ["Ocean", "#cfe8f7", "#0a7bd1"], mint: ["Mint", "#d3ecd5", "#1f9d4d"],
+                 rose: ["Rose", "#f8d5e2", "#d6336c"], midnight: ["Midnight", "#141821", "#ffb020"] };
+
+let store = { cal: {}, mode: "cm + inch", theme: "sand" };
+try { Object.assign(store, JSON.parse(localStorage.getItem(KEY))); } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} };
+
+const dpr = () => window.devicePixelRatio || 1;
+// shortcut: keyed by physical resolution, so two identical-resolution monitors share a calibration; upgrade with the Window Management API if that matters
+const key = () => `${Math.round(screen.width * dpr())}x${Math.round(screen.height * dpr())}`;
+const physW = () => screen.width * dpr(), physH = () => screen.height * dpr();
+// Calibration is stored as device pixels per mm, so browser zoom (which changes dpr) doesn't break it.
+const ppmmPhys = () => store.cal[key()]?.v ?? 96 / 25.4 * dpr(); // uncalibrated: assume CSS 96 px/inch
+const cssPerMm = () => ppmmPhys() / dpr();
+
+function tickFrac(i, divs) {
+  if (i % divs === 0) return 1;
+  if (divs === 16) return i % 8 === 0 ? .75 : i % 4 === 0 ? .55 : i % 2 === 0 ? .4 : .28;
+  return i % 5 === 0 ? .65 : .4;
+}
+
+function axis(ctx, W, H, horiz, far, ppu, divs, mult) {
+  const n = Math.floor((horiz ? W : H) * divs / ppu), e = far ? (horiz ? H : W) : 0;
+  const ticks = major => {
+    ctx.beginPath();
+    for (let i = 0; i <= n; i++) {
+      if ((i % divs === 0) !== major) continue;
+      const p = i * ppu / divs, e2 = e + (far ? -1 : 1) * 26 * tickFrac(i, divs);
+      horiz ? (ctx.moveTo(p, e), ctx.lineTo(p, e2)) : (ctx.moveTo(e, p), ctx.lineTo(e2, p));
+    }
+    ctx.stroke();
+  };
+  ctx.globalAlpha = .7; ctx.lineWidth = 1; ticks(false);
+  ctx.globalAlpha = 1; ctx.lineWidth = 2; ticks(true);
+  ctx.textAlign = horiz ? "center" : far ? "right" : "left";
+  ctx.textBaseline = horiz ? (far ? "bottom" : "top") : "middle";
+  for (let i = 1; i <= n; i++) {
+    if (i % divs) continue;
+    const p = i * ppu / divs, o = e + (far ? -32 : 32), t = String(i / divs * mult);
+    if (!horiz && p < 50) continue; // dodge the label at the same corner of the perpendicular axis
+    horiz ? ctx.fillText(t, p, o) : ctx.fillText(t, o, p);
+  }
+}
+
+function draw() {
+  const c = $("c"), W = innerWidth, H = innerHeight, d = dpr(), ctx = c.getContext("2d");
+  c.width = Math.round(W * d); c.height = Math.round(H * d);
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  ctx.strokeStyle = ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--ink");
+  ctx.font = "600 12px 'Segoe UI', system-ui, sans-serif";
+  const mode = store.mode, perMm = cssPerMm();
+  MODES[mode].forEach((u, far) => {
+    const { mm, css, divs, mult } = UNITS[u], ppu = css ?? mm * perMm;
+    axis(ctx, W, H, true, !!far, ppu, divs, mult);
+    axis(ctx, W, H, false, !!far, ppu, divs, mult);
+  });
+
+  const cal = store.cal[key()], wmm = physW() / ppmmPhys(), hmm = physH() / ppmmPhys();
+  const stat = (v, l) => `<div><b>${v}</b><small>${l}</small></div>`;
+  $("stats").innerHTML = stat(`${Math.round(physW())}×${Math.round(physH())}`, "pixels") + stat(`${wmm.toFixed(0)}×${hmm.toFixed(0)}`, "mm") +
+    stat(`${(Math.hypot(wmm, hmm) / 25.4).toFixed(1)}"`, "diagonal") + stat((ppmmPhys() * 25.4).toFixed(0), "PPI");
+  $("badge").className = "badge" + (cal ? "" : " warn");
+  $("badge").textContent = cal ? `Calibrated · ${cal.how}` : "Not calibrated (assuming 96 px/inch)";
+  $("legend").textContent = MODES[mode].length > 1 ? "top/left cm · bottom/right inch" : mode === "px" ? "CSS pixels" : `unit: ${mode}`;
+}
+
+function setCal(v, how) {
+  if (!(v > 0) || !isFinite(v)) return;
+  store.cal[key()] = { v, how }; save(); $("cal").close(); draw();
+}
+
+function setTheme(t) {
+  store.theme = THEMES[t] ? t : "sand";
+  document.documentElement.dataset.theme = store.theme;
+  save(); draw();
+}
+
+// radio-style pickers built from data (real radio inputs, so keyboard + screen readers work)
+$("mode").innerHTML = Object.keys(MODES).map(m => `<label><input type="radio" name="mode" value="${m}"><span>${m}</span></label>`).join("");
+$("themes").innerHTML = Object.entries(THEMES).map(([k, [n, a, b]]) =>
+  `<label class="sw" style="--a:${a};--b:${b}"><input type="radio" name="theme" value="${k}"><span></span>${n}</label>`).join("");
+if (!MODES[store.mode]) store.mode = "cm + inch";
+document.querySelector(`input[name=mode][value="${store.mode}"]`).checked = true;
+document.querySelector(`input[name=theme][value="${THEMES[store.theme] ? store.theme : "sand"}"]`).checked = true;
+$("mode").onchange = e => { store.mode = e.target.value; save(); draw(); };
+$("themes").onchange = e => setTheme(e.target.value);
+
+$("w").oninput = () => $("card").style.width = $("w").value + "px";
+$("calBtn").onclick = () => {
+  $("w").value = Math.min(800, Math.max(150, 85.6 * cssPerMm()));
+  $("w").oninput(); $("cal").showModal(); $("w").focus();
+};
+$("useCard").onclick = () => setCal($("w").value * dpr() / 85.6, "credit card");
+$("useDiag").onclick = () => setCal(Math.hypot(physW(), physH()) / ($("diag").value * 25.4), `diagonal ${$("diag").value}"`);
+$("reset").onclick = () => { delete store.cal[key()]; save(); $("cal").close(); draw(); };
+$("cancel").onclick = () => $("cal").close();
+
+addEventListener("resize", draw); // also fires on browser zoom and (usually) when dragged to another monitor
+setTheme(store.theme);
+</script>
+</body>
+</html>
